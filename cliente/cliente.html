@@ -1606,28 +1606,38 @@
   }
 
   // ============================================================
-  // CARREGAR MÍDIAS DO S3 - VERSÃO CORRIGIDA PARA 237 FOTOS
+  // CARREGAR MÍDIAS DO S3 - VERSÃO CORRIGIDA (ACEITA TODAS EXTENSÕES)
   // ============================================================
   async function loadMediaFromS3() {
     try {
       console.log('📡 Buscando mídias para o cliente...');
       
       // --- BUSCA FOTOS ---
+      console.log('🔍 Buscando fotos...');
       const fotosResponse = await fetch(`${API_BASE_URL}/api/gallery/list/fotos`);
       if (!fotosResponse.ok) throw new Error('Erro ao buscar fotos');
       const fotosData = await fotosResponse.json();
       
-      // Filtra apenas arquivos .jpg e .jpeg
-      const photoFiles = fotosData.files.filter(file => 
-        file.filename.endsWith('.jpg') || file.filename.endsWith('.jpeg')
-      );
+      console.log(`📸 Resposta da API - Total: ${fotosData.count} arquivos`);
       
-      console.log(`📸 Encontradas ${photoFiles.length} fotos no S3`);
+      // 🔥 CORREÇÃO: Aceita TODAS as extensões de imagem (JPG, jpg, JPEG, jpeg, PNG, png)
+      const photoFiles = (fotosData.files || []).filter(file => {
+        const filename = file.filename || '';
+        const lower = filename.toLowerCase();
+        return lower.endsWith('.jpg') || 
+               lower.endsWith('.jpeg') || 
+               lower.endsWith('.png');
+      });
+      
+      console.log(`📸 Fotos filtradas: ${photoFiles.length} (JPG, JPEG, PNG)`);
+      
+      // Mostra os primeiros 5 arquivos para debug
+      console.log('📸 Primeiros 5 arquivos:', photoFiles.slice(0, 5).map(f => f.filename));
       
       // Cria objetos para cada foto
       const fotos = photoFiles.map((file, index) => {
         const filename = file.filename;
-        // Extrai número do nome do arquivo (ex: 001.jpg -> 1)
+        // Extrai número do nome do arquivo (ex: ensaio_1.JPG -> 1)
         const numMatch = filename.match(/(\d+)\./);
         const num = numMatch ? numMatch[1] : String(index + 1).padStart(3, '0');
         return {
@@ -1643,15 +1653,20 @@
       });
 
       // --- BUSCA VÍDEOS ---
+      console.log('🔍 Buscando vídeos...');
       const videosResponse = await fetch(`${API_BASE_URL}/api/gallery/list/videos`);
       if (!videosResponse.ok) throw new Error('Erro ao buscar vídeos');
       const videosData = await videosResponse.json();
       
-      const videoFiles = videosData.files.filter(file => 
-        file.filename.endsWith('.mp4')
-      );
+      console.log(`🎬 Resposta da API - Vídeos: ${videosData.count || 0} arquivos`);
       
-      console.log(`🎬 Encontrados ${videoFiles.length} vídeos no S3`);
+      // Aceita apenas .mp4 (maiúsculo ou minúsculo)
+      const videoFiles = (videosData.files || []).filter(file => {
+        const filename = file.filename || '';
+        return filename.toLowerCase().endsWith('.mp4');
+      });
+      
+      console.log(`🎬 Vídeos filtrados: ${videoFiles.length}`);
       
       // Função para criar placeholder SVG para vídeos
       function createVideoPlaceholder(title) {
@@ -1668,7 +1683,6 @@
         return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       }
       
-      // Cria objetos para cada vídeo
       const videos = videoFiles.map((file, index) => {
         const filename = file.filename;
         const numMatch = filename.match(/(\d+)\.mp4/);
@@ -1692,8 +1706,14 @@
       allMedia = [...fotos, ...videos];
       totalItems = allMedia.length;
       
-      console.log(`📊 Total: ${fotos.length} fotos + ${videos.length} vídeos = ${totalItems} itens`);
-      console.log(`📊 Vídeos consomem 5 créditos cada, fotos consomem 1 crédito`);
+      console.log(`📊 ===== RESUMO FINAL =====`);
+      console.log(`📸 Total de fotos: ${fotos.length}`);
+      console.log(`🎬 Total de vídeos: ${videos.length}`);
+      console.log(`📊 Total de itens: ${totalItems}`);
+      
+      if (totalItems === 0) {
+        console.warn('⚠️ Nenhum item encontrado! Verifique os buckets S3.');
+      }
       
       updateCounters();
       renderGallery();
@@ -1775,14 +1795,7 @@
       grid.appendChild(div);
     });
     
-    // Atualiza contagem de downloads e inicializa
     updateDownloadedDisplay();
-    
-    // Se já estiver tudo carregado, esconde barra de progresso
-    if (window._galleryLoaded && imagesLoaded >= totalItems) {
-      document.getElementById('progressContainer').style.display = 'none';
-    }
-    
     window._galleryLoaded = true;
   }
 
@@ -1831,7 +1844,6 @@
       ? allMedia 
       : allMedia.filter(item => item.type === currentFilter);
     
-    // Encontra o índice real no array allMedia
     const realIndex = allMedia.indexOf(filteredItems[index]);
     if (realIndex === -1) return;
     
@@ -1901,7 +1913,6 @@
         img.onerror = function() {
           clearInterval(progressInterval);
           document.getElementById('modalProgress').classList.remove('show');
-          // Tenta carregar mesmo assim
           document.getElementById('modalImage').src = item.mediaUrl;
           document.getElementById('modalImage').classList.add('loaded');
           document.getElementById('modalImage').style.opacity = '1';
@@ -1986,7 +1997,6 @@
 
       const token = localStorage.getItem('authToken');
       if (token) {
-        // Debita múltiplos créditos para vídeos
         for (let i = 0; i < cost; i++) {
           await fetch(`${API_BASE_URL}/api/auth/debit-credit`, {
             method: 'POST',
