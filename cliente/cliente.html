@@ -1606,24 +1606,30 @@
   }
 
   // ============================================================
-  // CARREGAR MÍDIAS DO S3
+  // CARREGAR MÍDIAS DO S3 - VERSÃO CORRIGIDA PARA 237 FOTOS
   // ============================================================
   async function loadMediaFromS3() {
     try {
       console.log('📡 Buscando mídias para o cliente...');
       
+      // --- BUSCA FOTOS ---
       const fotosResponse = await fetch(`${API_BASE_URL}/api/gallery/list/fotos`);
       if (!fotosResponse.ok) throw new Error('Erro ao buscar fotos');
       const fotosData = await fotosResponse.json();
       
+      // Filtra apenas arquivos .jpg e .jpeg
       const photoFiles = fotosData.files.filter(file => 
         file.filename.endsWith('.jpg') || file.filename.endsWith('.jpeg')
       );
       
+      console.log(`📸 Encontradas ${photoFiles.length} fotos no S3`);
+      
+      // Cria objetos para cada foto
       const fotos = photoFiles.map((file, index) => {
         const filename = file.filename;
+        // Extrai número do nome do arquivo (ex: 001.jpg -> 1)
         const numMatch = filename.match(/(\d+)\./);
-        const num = numMatch ? numMatch[1] : String(index + 1).padStart(2, '0');
+        const num = numMatch ? numMatch[1] : String(index + 1).padStart(3, '0');
         return {
           id: `foto_${num}`,
           type: 'foto',
@@ -1636,6 +1642,7 @@
         };
       });
 
+      // --- BUSCA VÍDEOS ---
       const videosResponse = await fetch(`${API_BASE_URL}/api/gallery/list/videos`);
       if (!videosResponse.ok) throw new Error('Erro ao buscar vídeos');
       const videosData = await videosResponse.json();
@@ -1644,6 +1651,9 @@
         file.filename.endsWith('.mp4')
       );
       
+      console.log(`🎬 Encontrados ${videoFiles.length} vídeos no S3`);
+      
+      // Função para criar placeholder SVG para vídeos
       function createVideoPlaceholder(title) {
         const svg = `
           <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
@@ -1658,6 +1668,7 @@
         return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       }
       
+      // Cria objetos para cada vídeo
       const videos = videoFiles.map((file, index) => {
         const filename = file.filename;
         const numMatch = filename.match(/(\d+)\.mp4/);
@@ -1677,6 +1688,7 @@
         };
       });
 
+      // ===== COMBINA TUDO =====
       allMedia = [...fotos, ...videos];
       totalItems = allMedia.length;
       
@@ -1763,7 +1775,14 @@
       grid.appendChild(div);
     });
     
+    // Atualiza contagem de downloads e inicializa
     updateDownloadedDisplay();
+    
+    // Se já estiver tudo carregado, esconde barra de progresso
+    if (window._galleryLoaded && imagesLoaded >= totalItems) {
+      document.getElementById('progressContainer').style.display = 'none';
+    }
+    
     window._galleryLoaded = true;
   }
 
@@ -1777,7 +1796,7 @@
       imagesLoaded++;
       
       if (!window._progressComplete && totalItems > 0) {
-        const percent = Math.round((imagesLoaded / totalItems) * 100);
+        const percent = Math.min(Math.round((imagesLoaded / totalItems) * 100), 100);
         document.getElementById('progressFill').style.width = percent + '%';
         document.getElementById('loadedCount').textContent = imagesLoaded;
         
@@ -1812,6 +1831,7 @@
       ? allMedia 
       : allMedia.filter(item => item.type === currentFilter);
     
+    // Encontra o índice real no array allMedia
     const realIndex = allMedia.indexOf(filteredItems[index]);
     if (realIndex === -1) return;
     
@@ -1832,6 +1852,7 @@
     document.getElementById('modalVideoContainer').classList.remove('loaded');
     
     document.getElementById('currentIndexDisplay').textContent = realIndex + 1;
+    document.getElementById('totalCountDisplay').textContent = allMedia.length;
     updateModalButtons(isDownloaded);
     updateNavButtons();
     
@@ -1876,6 +1897,14 @@
           setTimeout(() => {
             document.getElementById('modalProgress').classList.remove('show');
           }, 500);
+        };
+        img.onerror = function() {
+          clearInterval(progressInterval);
+          document.getElementById('modalProgress').classList.remove('show');
+          // Tenta carregar mesmo assim
+          document.getElementById('modalImage').src = item.mediaUrl;
+          document.getElementById('modalImage').classList.add('loaded');
+          document.getElementById('modalImage').style.opacity = '1';
         };
         img.src = item.mediaUrl;
       }
