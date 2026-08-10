@@ -1076,7 +1076,7 @@
     <div class="user-info"><i class="fas fa-image" style="color: #D4A3B3;"></i> Galeria de Fotos e Vídeos</div>
     <button class="close-menu" onclick="closeMobileMenu()"><i class="fas fa-times"></i></button>
   </div>
-  <div class="mobile-menu menu-status">
+  <div class="menu-status">
     <div class="status-row">
       <span class="label"><i class="fas fa-camera"></i> Fotos</span>
       <span class="value">R$ 15,00</span>
@@ -1092,6 +1092,7 @@
   </div>
   <div class="menu-links">
     <a href="#" onclick="scrollToTop(); closeMobileMenu(); return false;"><i class="fas fa-arrow-up"></i> Ver Galeria</a>
+    <a href="https://studiorassi.github.io/home/index.html" class="logout-link"><i class="fas fa-home"></i> Voltar ao início</a>
   </div>
 </div>
 
@@ -1357,7 +1358,7 @@
   }
 
   // ============================================================
-  // CARREGAR MÍDIAS
+  // CARREGAR MÍDIAS - CORRIGIDO PARA ACEITAR TODAS EXTENSÕES
   // ============================================================
   async function loadMediaFromS3() {
     try {
@@ -1366,9 +1367,21 @@
       if (!fotosResponse.ok) throw new Error('Erro ao buscar lista de fotos');
       const fotosData = await fotosResponse.json();
       
-      const photoFiles = fotosData.files.filter(file => 
-        file.filename.endsWith('.jpg') || file.filename.endsWith('.jpeg')
-      );
+      console.log(`📸 Total de arquivos retornados: ${fotosData.count}`);
+      
+      // 🔥 CORREÇÃO: Aceita todas as extensões de imagem
+      const photoFiles = fotosData.files.filter(file => {
+        const filename = file.filename || '';
+        const lower = filename.toLowerCase();
+        return lower.endsWith('.jpg') || 
+               lower.endsWith('.jpeg') || 
+               lower.endsWith('.png') ||
+               lower.endsWith('.JPG') ||
+               lower.endsWith('.JPEG') ||
+               lower.endsWith('.PNG');
+      });
+      
+      console.log(`📸 Fotos filtradas: ${photoFiles.length}`);
       
       const fotos = photoFiles.map((file, index) => {
         const filename = file.filename;
@@ -1392,9 +1405,12 @@
       if (!videosResponse.ok) throw new Error('Erro ao buscar lista de vídeos');
       const videosData = await videosResponse.json();
       
-      const videoFiles = videosData.files.filter(file => 
-        file.filename.endsWith('.mp4')
-      );
+      const videoFiles = videosData.files.filter(file => {
+        const filename = file.filename || '';
+        return filename.toLowerCase().endsWith('.mp4');
+      });
+      
+      console.log(`🎬 Vídeos filtrados: ${videoFiles.length}`);
       
       function createVideoPlaceholder(title) {
         const svg = `
@@ -1432,7 +1448,10 @@
       allMedia = [...fotos, ...videos];
       totalItems = allMedia.length;
       
-      console.log(`📊 Total: ${fotos.length} fotos + ${videos.length} vídeos = ${totalItems} itens`);
+      console.log(`📊 ===== RESUMO FINAL =====`);
+      console.log(`📸 Total de fotos: ${fotos.length}`);
+      console.log(`🎬 Total de vídeos: ${videos.length}`);
+      console.log(`📊 Total de itens: ${totalItems}`);
       
       updateCounters();
       renderGallery();
@@ -1514,7 +1533,7 @@
       imagesLoaded++;
       
       if (!window._progressComplete && totalItems > 0) {
-        const percent = Math.round((imagesLoaded / totalItems) * 100);
+        const percent = Math.min(Math.round((imagesLoaded / totalItems) * 100), 100);
         if (progressFill) progressFill.style.width = percent + '%';
         if (loadedCount) loadedCount.textContent = imagesLoaded;
 
@@ -1590,9 +1609,11 @@
     const item = allMedia[currentModalIndex];
     const isDownloaded = downloadedItems.includes(item.id);
 
-    modalProgressFill.style.width = '0%';
-    modalProgressLabel.textContent = '0%';
-    modalProgress.classList.add('show');
+    if (modalProgressFill) {
+      modalProgressFill.style.width = '0%';
+      modalProgressLabel.textContent = '0%';
+      modalProgress.classList.add('show');
+    }
 
     modalImage.style.display = 'none';
     modalVideoContainer.style.display = 'none';
@@ -1602,10 +1623,14 @@
     modalVideoContainer.classList.remove('loaded');
 
     document.getElementById('currentIndexDisplay').textContent = realIndex + 1;
-    modalPriceDisplay.textContent = `R$ ${item.price.toFixed(2)}`;
-    modalPriceStrong.textContent = `R$ ${item.price.toFixed(2)}`;
-    modalMediaType.textContent = item.isVideo ? '🎬 Vídeo' : '📷 Foto';
-    modalMediaType.className = `media-type ${item.isVideo ? 'video' : 'photo'}`;
+    document.getElementById('totalCountDisplay').textContent = allMedia.length;
+    
+    if (modalPriceDisplay) modalPriceDisplay.textContent = `R$ ${item.price.toFixed(2)}`;
+    if (modalPriceStrong) modalPriceStrong.textContent = `R$ ${item.price.toFixed(2)}`;
+    if (modalMediaType) {
+      modalMediaType.textContent = item.isVideo ? '🎬 Vídeo' : '📷 Foto';
+      modalMediaType.className = `media-type ${item.isVideo ? 'video' : 'photo'}`;
+    }
 
     updateModalButtons(isDownloaded);
     updateNavButtons();
@@ -1619,8 +1644,8 @@
         if (progress < 90) {
           progress += Math.random() * 8;
           if (progress > 90) progress = 90;
-          modalProgressFill.style.width = progress + '%';
-          modalProgressLabel.textContent = Math.round(progress) + '%';
+          if (modalProgressFill) modalProgressFill.style.width = progress + '%';
+          if (modalProgressLabel) modalProgressLabel.textContent = Math.round(progress) + '%';
         }
       }, 100);
 
@@ -1631,14 +1656,16 @@
         
         modalVideo.onloadeddata = function() {
           clearInterval(progressInterval);
-          modalProgressFill.style.width = '100%';
-          modalProgressLabel.textContent = '100%';
+          if (modalProgressFill) modalProgressFill.style.width = '100%';
+          if (modalProgressLabel) modalProgressLabel.textContent = '100%';
           modalVideoContainer.classList.add('loaded');
-          setTimeout(() => modalProgress.classList.remove('show'), 500);
+          setTimeout(() => {
+            if (modalProgress) modalProgress.classList.remove('show');
+          }, 500);
         };
         modalVideo.onerror = function() {
           clearInterval(progressInterval);
-          modalProgress.classList.remove('show');
+          if (modalProgress) modalProgress.classList.remove('show');
           alert('Erro ao carregar o vídeo. Tente novamente.');
         };
       } else {
@@ -1646,23 +1673,25 @@
         const img = new Image();
         img.onload = function() {
           clearInterval(progressInterval);
-          modalProgressFill.style.width = '100%';
-          modalProgressLabel.textContent = '100%';
+          if (modalProgressFill) modalProgressFill.style.width = '100%';
+          if (modalProgressLabel) modalProgressLabel.textContent = '100%';
           modalImage.src = item.mediaUrl;
           modalImage.classList.add('loaded');
           modalImage.style.opacity = '1';
-          setTimeout(() => modalProgress.classList.remove('show'), 500);
+          setTimeout(() => {
+            if (modalProgress) modalProgress.classList.remove('show');
+          }, 500);
         };
         img.onerror = function() {
           clearInterval(progressInterval);
-          modalProgress.classList.remove('show');
+          if (modalProgress) modalProgress.classList.remove('show');
           modalImage.alt = 'Erro ao carregar';
         };
         img.src = item.mediaUrl;
       }
     } catch (error) {
       console.error('Erro ao abrir modal:', error);
-      modalProgress.classList.remove('show');
+      if (modalProgress) modalProgress.classList.remove('show');
     }
 
     document.addEventListener('keydown', handleModalKeydown);
