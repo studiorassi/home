@@ -1466,16 +1466,21 @@
   }
 
   // ============================================================
-  // CARREGAR DOWNLOADS DO USUÁRIO DO BACKEND
+  // CARREGAR DOWNLOADS DO USUÁRIO DO BACKEND (NÃO BLOQUEANTE)
   // ============================================================
   async function loadDownloadedItems() {
     try {
       const token = localStorage.getItem('authToken');
-      if (!token) return;
+      if (!token) return false;
 
       const response = await fetch(`${API_BASE_URL}/api/auth/downloads`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+
+      if (!response.ok) {
+        console.warn('⚠️ Backend respondeu com erro ao buscar downloads:', response.status);
+        return false;
+      }
 
       const data = await response.json();
       if (data.success) {
@@ -1486,18 +1491,18 @@
         return true;
       }
     } catch (error) {
-      console.warn('⚠️ Erro ao carregar downloads:', error);
+      console.warn('⚠️ Erro ao carregar downloads (ignorado):', error.message);
     }
     return false;
   }
 
   // ============================================================
-  // SALVAR DOWNLOADS NO BACKEND
+  // SALVAR DOWNLOADS NO BACKEND (NÃO BLOQUEANTE)
   // ============================================================
   async function saveDownloadedItems() {
     try {
       const token = localStorage.getItem('authToken');
-      if (!token) return;
+      if (!token) return false;
 
       const response = await fetch(`${API_BASE_URL}/api/auth/downloads`, {
         method: 'POST',
@@ -1508,63 +1513,54 @@
         body: JSON.stringify({ downloads: downloadedItems })
       });
 
+      if (!response.ok) return false;
+
       const data = await response.json();
       if (data.success) {
         console.log(`✅ Downloads salvos: ${downloadedItems.length} itens`);
         return true;
       }
     } catch (error) {
-      console.warn('⚠️ Erro ao salvar downloads:', error);
+      console.warn('⚠️ Erro ao salvar downloads (ignorado):', error.message);
     }
     return false;
   }
 
   // ============================================================
-  // VERIFICA SESSÃO EXISTENTE
+  // VERIFICA SESSÃO EXISTENTE (CORRIGIDA - NÃO REDIRECIONA POR FALHA DE BACKEND)
   // ============================================================
   async function checkSession() {
     const token = localStorage.getItem('authToken');
     
+    // Só redireciona se NÃO houver token algum
     if (!token) {
       window.location.href = 'https://studiorassi.github.io/home/login.html';
       return;
     }
 
+    // Usa dados locais (sem validar no backend, para evitar redirecionamento
+    // quando o banco estiver indisponível ou o token for local)
+    const userName = localStorage.getItem('userName') || 'Paula & Gabriel';
+    credits = parseInt(localStorage.getItem('userCredits') || '0', 10);
+    
+    currentUser = {
+      username: userName,
+      credits: credits
+    };
+    
+    document.getElementById('clienteNome').textContent = userName;
+    document.getElementById('clienteNomeGaleria').textContent = userName;
+    document.getElementById('footerNome').textContent = userName;
+    document.getElementById('mobileUserName').textContent = userName;
+    
+    // Tenta carregar downloads do backend, mas NÃO bloqueia se falhar
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/credits`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      const data = await response.json();
-      
-      if (!data.success) {
-        localStorage.removeItem('authToken');
-        window.location.href = 'https://studiorassi.github.io/home/login.html';
-        return;
-      }
-
-      credits = data.credits || 0;
-      const userName = localStorage.getItem('userName') || 'Paula & Gabriel';
-      
-      currentUser = {
-        username: userName,
-        credits: credits
-      };
-      
-      document.getElementById('clienteNome').textContent = userName;
-      document.getElementById('clienteNomeGaleria').textContent = userName;
-      document.getElementById('footerNome').textContent = userName;
-      document.getElementById('mobileUserName').textContent = userName;
-      
       await loadDownloadedItems();
-      
-      initSite();
-
-    } catch (error) {
-      console.error('❌ Erro ao verificar sessão:', error);
-      localStorage.removeItem('authToken');
-      window.location.href = 'https://studiorassi.github.io/home/login.html';
+    } catch (e) {
+      console.warn('⚠️ Não foi possível carregar downloads do backend:', e);
     }
+    
+    initSite();
   }
 
   // ============================================================
@@ -1577,11 +1573,16 @@
     setInterval(updateTimer, 1000);
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    await fetchUserCredits();
+    // Tenta atualizar créditos do backend, mas não bloqueia
+    try {
+      await fetchUserCredits();
+    } catch (e) {
+      console.warn('⚠️ Não foi possível atualizar créditos do backend:', e);
+    }
   }
 
   // ============================================================
-  // BUSCAR CRÉDITOS DO BACKEND
+  // BUSCAR CRÉDITOS DO BACKEND (NÃO BLOQUEANTE)
   // ============================================================
   async function fetchUserCredits() {
     try {
@@ -1594,6 +1595,8 @@
         }
       });
 
+      if (!response.ok) return;
+
       const data = await response.json();
       if (data.success) {
         credits = data.credits;
@@ -1601,12 +1604,12 @@
         updateCreditsDisplay();
       }
     } catch (error) {
-      console.error('❌ Erro ao buscar créditos:', error);
+      console.warn('⚠️ Erro ao buscar créditos (ignorado):', error.message);
     }
   }
 
   // ============================================================
-  // CARREGAR MÍDIAS DO S3 - VERSÃO CORRIGIDA (ACEITA TODAS EXTENSÕES)
+  // CARREGAR MÍDIAS DO S3
   // ============================================================
   async function loadMediaFromS3() {
     try {
@@ -1620,7 +1623,6 @@
       
       console.log(`📸 Resposta da API - Total: ${fotosData.count} arquivos`);
       
-      // 🔥 CORREÇÃO: Aceita TODAS as extensões de imagem (JPG, jpg, JPEG, jpeg, PNG, png)
       const photoFiles = (fotosData.files || []).filter(file => {
         const filename = file.filename || '';
         const lower = filename.toLowerCase();
@@ -1631,13 +1633,8 @@
       
       console.log(`📸 Fotos filtradas: ${photoFiles.length} (JPG, JPEG, PNG)`);
       
-      // Mostra os primeiros 5 arquivos para debug
-      console.log('📸 Primeiros 5 arquivos:', photoFiles.slice(0, 5).map(f => f.filename));
-      
-      // Cria objetos para cada foto
       const fotos = photoFiles.map((file, index) => {
         const filename = file.filename;
-        // Extrai número do nome do arquivo (ex: ensaio_1.JPG -> 1)
         const numMatch = filename.match(/(\d+)\./);
         const num = numMatch ? numMatch[1] : String(index + 1).padStart(3, '0');
         return {
@@ -1660,7 +1657,6 @@
       
       console.log(`🎬 Resposta da API - Vídeos: ${videosData.count || 0} arquivos`);
       
-      // Aceita apenas .mp4 (maiúsculo ou minúsculo)
       const videoFiles = (videosData.files || []).filter(file => {
         const filename = file.filename || '';
         return filename.toLowerCase().endsWith('.mp4');
@@ -1668,7 +1664,6 @@
       
       console.log(`🎬 Vídeos filtrados: ${videoFiles.length}`);
       
-      // Função para criar placeholder SVG para vídeos
       function createVideoPlaceholder(title) {
         const svg = `
           <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
@@ -1720,7 +1715,17 @@
       
     } catch (error) {
       console.error('❌ Erro ao carregar mídias:', error);
-      alert('Erro ao carregar a galeria. Tente novamente.');
+      // Não usa alert para não travar a experiência; mostra aviso no console
+      const grid = document.getElementById('galleryGrid');
+      if (grid) {
+        grid.innerHTML = `
+          <div style="grid-column: 1/-1; text-align:center; padding:40px; color:#d4c5c0;">
+            <i class="fas fa-exclamation-triangle" style="font-size:2rem; color:#D4A3B3; margin-bottom:12px; display:block;"></i>
+            Não foi possível carregar a galeria agora.<br>
+            <small style="opacity:0.7;">Verifique a conexão com o servidor e tente novamente.</small>
+          </div>
+        `;
+      }
     }
   }
 
@@ -1850,7 +1855,6 @@
     currentModalIndex = realIndex;
     const item = allMedia[currentModalIndex];
     const isDownloaded = downloadedItems.includes(item.id);
-    const cost = getItemCost(item);
     
     document.getElementById('modalProgressFill').style.width = '0%';
     document.getElementById('modalProgressLabel').textContent = '0%';
