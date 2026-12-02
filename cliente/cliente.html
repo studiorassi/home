@@ -1963,7 +1963,7 @@
   }
 
   // ============================================================
-  // DOWNLOAD UNIVERSAL
+  // DOWNLOAD UNIVERSAL (CORRIGIDO - DEBITA ANTES DE BAIXAR)
   // ============================================================
   async function downloadFromModal() {
     const item = allMedia[currentModalIndex];
@@ -1987,26 +1987,45 @@
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparando...';
 
     try {
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        alert('❌ Sessão expirada. Faça login novamente.');
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fas fa-download"></i> Baixar = utilizar ${cost} crédito${cost > 1 ? 's' : ''}`;
+        return;
+      }
+
+      // 1. DEBITA OS CRÉDITOS PRIMEIRO (e valida a resposta)
+      for (let i = 0; i < cost; i++) {
+        const debitRes = await fetch(`${API_BASE_URL}/api/auth/debit-credit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ imageKey: item.key })
+        });
+
+        const debitData = await debitRes.json();
+
+        if (!debitRes.ok || !debitData.success) {
+          // Se o débito falhar, interrompe o download
+          alert(`❌ Não foi possível debitar os créditos: ${debitData.message || 'Erro no servidor.'}`);
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fas fa-download"></i> Baixar = utilizar ${cost} crédito${cost > 1 ? 's' : ''}`;
+          return;
+        }
+      }
+
+      // 2. Atualiza o saldo local após o débito
+      await fetchUserCredits();
+
+      // 3. Gera a URL de download
       const viewRes = await fetch(`${API_BASE_URL}/api/gallery/view/${item.key}`);
       const downloadUrl = viewRes.url || `${API_BASE_URL}/api/gallery/view/${item.key}`;
 
-      const token = localStorage.getItem('authToken');
-      if (token) {
-        for (let i = 0; i < cost; i++) {
-          await fetch(`${API_BASE_URL}/api/auth/debit-credit`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({ imageKey: item.key })
-          });
-        }
-        await fetchUserCredits();
-      }
-
+      // 4. Baixa o arquivo
       const filename = item.key.split('/').pop();
-      
       try {
         const response = await fetch(downloadUrl);
         const blob = await response.blob();
@@ -2023,11 +2042,7 @@
         setTimeout(() => {
           URL.revokeObjectURL(link.href);
         }, 5000);
-        
-        console.log(`✅ Download iniciado: ${filename} (${item.isVideo ? 'vídeo' : 'foto'}) - Custo: ${cost} créditos`);
-        
       } catch (blobError) {
-        console.warn('⚠️ Fallback para método alternativo:', blobError);
         const link = document.createElement('a');
         link.href = downloadUrl;
         link.download = filename;
@@ -2037,6 +2052,7 @@
         document.body.removeChild(link);
       }
 
+      // 5. Registra o download
       if (!downloadedItems.includes(item.id)) {
         downloadedItems.push(item.id);
         await saveDownloadedItems();
@@ -2056,7 +2072,6 @@
       console.error('❌ Erro no download:', error);
       alert('❌ Erro ao baixar. Tente novamente.');
       btn.disabled = false;
-      const cost = getItemCost(item);
       btn.innerHTML = `<i class="fas fa-download"></i> Baixar = utilizar ${cost} crédito${cost > 1 ? 's' : ''}`;
     }
   }
