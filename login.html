@@ -88,7 +88,7 @@
       font-weight: 500;
     }
     
-    /* ===== CAMPOS COM ÍCONES - NOVA ABORDAGEM ===== */
+    /* ===== CAMPOS COM ÍCONES ===== */
     .login-container .form-group {
       margin-bottom: 20px;
     }
@@ -100,7 +100,6 @@
       margin-bottom: 6px;
     }
     
-    /* ===== WRAPPER DO INPUT ===== */
     .login-container .input-wrapper {
       position: relative;
       display: flex;
@@ -115,7 +114,6 @@
       box-shadow: 0 0 0 3px rgba(212, 163, 179, 0.1);
     }
     
-    /* ===== ÍCONE DA ESQUERDA ===== */
     .login-container .input-wrapper .icon-left {
       display: flex;
       align-items: center;
@@ -128,7 +126,6 @@
       min-width: 36px;
     }
     
-    /* ===== INPUT ===== */
     .login-container .input-wrapper input {
       flex: 1;
       padding: 14px 12px;
@@ -144,7 +141,6 @@
       color: #7a5f5a;
     }
     
-    /* ===== BOTÃO DE MOSTRAR SENHA ===== */
     .login-container .input-wrapper .toggle-password {
       display: flex;
       align-items: center;
@@ -165,7 +161,6 @@
       color: #f5edea;
     }
     
-    /* ===== BOTÃO LOGIN ===== */
     .login-container .btn-login {
       width: 100%;
       padding: 16px;
@@ -191,7 +186,6 @@
       transform: none;
     }
     
-    /* ===== MENSAGEM DE ERRO ===== */
     .login-container .error-msg {
       color: #D4A3B3;
       font-size: 0.85rem;
@@ -240,7 +234,7 @@
         <span class="icon-left">
           <i class="fas fa-user"></i>
         </span>
-        <input type="text" id="login" placeholder="Digite seu login" value="paulaegabriel">
+        <input type="text" id="login" placeholder="Digite seu login">
       </div>
     </div>
     
@@ -251,7 +245,7 @@
         <span class="icon-left">
           <i class="fas fa-lock"></i>
         </span>
-        <input type="password" id="password" placeholder="Digite sua senha" value="01082026_p&g">
+        <input type="password" id="password" placeholder="Digite sua senha">
         <button type="button" class="toggle-password" id="togglePassword" aria-label="Mostrar senha">
           <i class="fas fa-eye"></i>
         </button>
@@ -274,9 +268,10 @@
 
 <script>
   // ============================================================
-  // CONFIGURAÇÕES
+  // CONFIGURAÇÕES DE ACESSO
   // ============================================================
-  const API_BASE_URL = 'https://api-studiorassi.onrender.com';
+  const CLIENT_USER = 'ADMIN';
+  const CLIENT_PASS = '123456';
   
   // ============================================================
   // DOM ELEMENTS
@@ -306,16 +301,16 @@
   });
   
   // ============================================================
-  // FUNÇÃO DE LOGIN
+  // FUNÇÃO DE LOGIN (VALIDAÇÃO LOCAL)
   // ============================================================
-  async function handleLogin(e) {
+  function handleLogin(e) {
     e.preventDefault();
     
     const username = loginInput.value.trim();
     const password = passwordInput.value.trim();
     
     if (!username || !password) {
-      errorMsg.textContent = '⚠️ Preencha todos os campos';
+      errorMsg.innerHTML = '<i class="fas fa-exclamation-circle"></i> Preencha todos os campos';
       errorMsg.classList.add('show');
       return;
     }
@@ -324,38 +319,28 @@
     loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Entrando...';
     errorMsg.classList.remove('show');
     
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          username: username, 
-          password: password 
-        })
-      });
+    // Validação local das credenciais
+    if (username === CLIENT_USER && password === CLIENT_PASS) {
+      // Salva a sessão no localStorage
+      localStorage.setItem('authToken', 'client-token-simples');
+      localStorage.setItem('userName', username);
+      localStorage.setItem('userCredits', '0');
+      localStorage.setItem('userId', '1');
       
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.message || 'Credenciais inválidas');
-      }
-      
-      // Salva os dados da sessão
-      localStorage.setItem('authToken', data.token);
-      localStorage.setItem('userName', data.user.username);
-      localStorage.setItem('userCredits', data.user.credits);
-      localStorage.setItem('userId', data.user.id);
-      
-      // Redireciona para a galeria APÓS o login bem-sucedido
+      // Redireciona para a galeria do cliente
       window.location.href = 'cliente/cliente.html';
-      
-    } catch (error) {
-      console.error('Erro no login:', error);
-      errorMsg.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${error.message}`;
-      errorMsg.classList.add('show');
-      
-      loginBtn.disabled = false;
-      loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Entrar';
+    } else {
+      // Credenciais inválidas
+      setTimeout(() => {
+        errorMsg.innerHTML = '<i class="fas fa-exclamation-circle"></i> Usuário ou senha incorretos';
+        errorMsg.classList.add('show');
+        
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Entrar';
+        
+        passwordInput.value = '';
+        loginInput.focus();
+      }, 500);
     }
   }
   
@@ -371,11 +356,9 @@
   loginInput.addEventListener('input', () => errorMsg.classList.remove('show'));
   passwordInput.addEventListener('input', () => errorMsg.classList.remove('show'));
   
-  // ============================================================
-  // ❌ REMOVIDO: Verificação automática de token
-  // Agora a página SEMPRE mostra a tela de login
-  // ============================================================
   console.log('🔐 Página de login carregada - Aguardando credenciais');
+  console.log('👤 Usuário: ADMIN');
+  console.log('🔑 Senha: 123456');
 </script>
 
 </body>
