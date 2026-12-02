@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Paula & Gabriel · Studio Rassi</title>
+  <title>CatariaFaz1 · Studio Rassi</title>
   
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="assets/images/favicon/favicon.ico">
   <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png">
   
   <!-- OG Image -->
-  <meta property="og:title" content="Paula & Gabriel · Studio Rassi">
+  <meta property="og:title" content="CatariaFaz1 · Studio Rassi">
   <meta property="og:description" content="Nossas memórias eternizadas em fotos">
   <meta property="og:image" content="https://seudominio.com/assets/images/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -1335,7 +1335,7 @@
 <!-- ===== GALERIA ===== -->
 <div class="container">
   <div class="gallery-header">
-    <h2>📸 <span id="clienteNomeGaleria">Paula & Gabriel</span></h2>
+    <h2>📸 <span id="clienteNomeGaleria">CatariaFaz1</span></h2>
     <span style="font-weight:300; color:#d4c5c0; font-size:0.85rem;">
       <i class="fas fa-shield-alt" style="color:#D4A3B3;"></i> Protegido com marca d'água
     </span>
@@ -1444,7 +1444,7 @@
 </div>
 
 <!-- ===== FOOTER ===== -->
-<footer><div class="container"><p>Studio Rassi · Photo & Video · © 2026 · <span id="footerNome">Paula & Gabriel</span> 💕</p></div></footer>
+<footer><div class="container"><p>Studio Rassi · Photo & Video · © 2026 · <span id="footerNome">CatariaFaz1</span> 💕</p></div></footer>
 
 <!-- ===== SCRIPT ===== -->
 <script>
@@ -1532,15 +1532,12 @@
   async function checkSession() {
     const token = localStorage.getItem('authToken');
     
-    // Só redireciona se NÃO houver token algum
     if (!token) {
       window.location.href = 'https://studiorassi.github.io/home/login.html';
       return;
     }
 
-    // Usa dados locais (sem validar no backend, para evitar redirecionamento
-    // quando o banco estiver indisponível ou o token for local)
-    const userName = localStorage.getItem('userName') || 'Paula & Gabriel';
+    const userName = localStorage.getItem('userName') || 'CatariaFaz1';
     credits = parseInt(localStorage.getItem('userCredits') || '0', 10);
     
     currentUser = {
@@ -1553,7 +1550,6 @@
     document.getElementById('footerNome').textContent = userName;
     document.getElementById('mobileUserName').textContent = userName;
     
-    // Tenta carregar downloads do backend, mas NÃO bloqueia se falhar
     try {
       await loadDownloadedItems();
     } catch (e) {
@@ -1573,7 +1569,6 @@
     setInterval(updateTimer, 1000);
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    // Tenta atualizar créditos do backend, mas não bloqueia
     try {
       await fetchUserCredits();
     } catch (e) {
@@ -1715,7 +1710,6 @@
       
     } catch (error) {
       console.error('❌ Erro ao carregar mídias:', error);
-      // Não usa alert para não travar a experiência; mostra aviso no console
       const grid = document.getElementById('galleryGrid');
       if (grid) {
         grid.innerHTML = `
@@ -2136,7 +2130,7 @@
         timestamp: Date.now(),
         username: localStorage.getItem('userName') || 'cliente'
       };
-      localStorage.setItem('pending_paulagabriel', JSON.stringify(pendingOrder));
+      localStorage.setItem('pending_catariafaz1', JSON.stringify(pendingOrder));
       
       window.open(targetUrl, '_blank');
       
@@ -2157,7 +2151,7 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verificando pagamento...';
       
-      const pendingData = localStorage.getItem('pending_paulagabriel');
+      const pendingData = localStorage.getItem('pending_catariafaz1');
       let pendingOrder = null;
       
       if (pendingData) {
@@ -2180,7 +2174,7 @@
       
       if (hoursElapsed > 24) {
         alert('⏰ Este pedido expirou. Por favor, faça um novo pedido.');
-        localStorage.removeItem('pending_paulagabriel');
+        localStorage.removeItem('pending_catariafaz1');
         btn.disabled = false;
         btn.innerHTML = originalText;
         return;
@@ -2207,7 +2201,7 @@
         credits = data.credits;
         
         if (credits > oldCredits) {
-          localStorage.removeItem('pending_paulagabriel');
+          localStorage.removeItem('pending_catariafaz1');
           updateCreditsDisplay();
           updateModalButtons(false);
           
